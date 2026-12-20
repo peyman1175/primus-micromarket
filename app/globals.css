@@ -117,3 +117,36 @@ input:focus { box-shadow: 0 0 0 3px rgba(255,106,0,.18); outline: none; }
   .row button { flex: 1 1 auto; }
   table.evidence { min-width: 540px; }
 }
+
+/* Phase 10 visual hierarchy */
+:root {
+  --orange: #ff6a00; --orange-2: #ffa04d; --teal: #14b8a6; --teal-2: #5eead4;
+  --neutral: #475569; --neutral-2: #cbd5e1; --amber: #f59e0b; --muted: #d6c7b8;
+  --line: #3d2c20;
+}
+.wrap { max-width: 1240px; }
+.hero h1 em, .logo span, .steps strong { color: var(--orange); }
+a { color: var(--orange-2); }
+.badge-yes { background: rgba(20,184,166,.16); border-color: var(--teal); color: var(--teal-2); }
+.badge-no { background: rgba(71,85,105,.28); border-color: #64748b; color: var(--neutral-2); }
+.badge-open { background: rgba(20,184,166,.14); border-color: var(--teal); color: var(--teal-2); }
+.badge-wait { background: rgba(245,158,11,.14); border-color: var(--amber); color: #fcd34d; }
+.yes-text { color: var(--teal-2); }
+.no-text { color: var(--neutral-2); }
+.poolbar { background: #334155; }
+.poolbar .yes { background: linear-gradient(90deg, #0f766e, var(--teal)); }
+button.yes-btn { background: #0f766e; color: #ecfdf5; }
+button.yes-btn:hover:not(:disabled) { background: var(--teal); }
+button.no { background: #334155; color: #f1f5f9; border: 1px solid #64748b; }
+button.no:hover:not(:disabled) { background: #475569; }
+button:disabled, button.ghost:disabled, button.yes-btn:disabled, button.no:disabled {
+  background: #2a2320; color: #8d7d70; border: 1px solid #45372c; opacity: 1; cursor: not-allowed; transform: none;
+}
+.field-error { color: #fbbf24; }
+input[aria-invalid="true"] { border-color: var(--amber); }
+.mirror { color: var(--teal-2); opacity: 1; font-weight: 700; }
+.skeleton { min-height: 180px; }
+.sk { border-radius: 8px; background: linear-gradient(90deg, #2a211b 25%, #3a2c22 50%, #2a211b 75%); background-size: 200% 100%; animation: sk 1.4s infinite; margin: 14px 0; }
+.sk-title { height: 22px; width: 55%; } .sk-line { height: 14px; width: 85%; } .sk-line.short { width: 45%; } .sk-bar { height: 10px; border-radius: 99px; }
+@keyframes sk { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }

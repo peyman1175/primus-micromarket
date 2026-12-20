@@ -14,6 +14,9 @@ const estPayout = (stake, sidePool, totalPool) =>
   stake > 0 ? (stake * (totalPool + stake)) / (sidePool + stake) : 0;
 const short = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : '');
 const BLOCKSCOUT = 'https://base-sepolia.blockscout.com';
+const num = (v) => Number(v).toLocaleString('en-US');
+const fmtNum = (v) => num(fmt(v));
+const dateTime = (ms) => new Date(ms).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 // Bet amount: positive, at most 6 decimals (mUSDC precision).
 const betError = (raw) => {
   const v = (raw ?? '10').toString().trim();
@@ -36,7 +39,7 @@ const countdown = (deadlineSec, nowMs) => {
 
 // Verified demo evidence, shown to every visitor (not only the browser that
 // resolved the market). The full signed attestation is in the resolve
-// transaction's calldata on BaseScan.
+// transaction's calldata on BaseScan or Blockscout.
 const DEMO_PROOFS = [
   { marketId: 1, repo: 'vercel/next.js', threshold: '144000', finalStars: '144067', outcome: 'YES won',
     resolveTx: '0xb3c724b8dcc4a6008691974663668887a2e492387f3d4d5d7e8fd624f0e3d933',
@@ -269,9 +272,9 @@ export default function Page() {
           </div>
         </div>
         <div className="row">
-          {account && <span className="badge">{short(account)}{balance !== null ? ` · ${fmt(balance)} mUSDC` : ''}</span>}
+          {account && <span className="badge">{short(account)}{balance !== null ? ` · ${fmtNum(balance)} mUSDC` : ''}</span>}
           <button onClick={connect} disabled={busy}>{account ? 'Reconnect' : 'Connect wallet'}</button>
-          <button className="ghost" onClick={faucet} disabled={busy}>Faucet 1,000 mUSDC</button>
+          <button className="ghost" onClick={faucet} disabled={busy || !account}>{account ? 'Faucet 1,000 mUSDC' : 'Connect wallet for faucet'}</button>
         </div>
       </header>
 
@@ -307,41 +310,15 @@ export default function Page() {
 
       {status && <div className="card status" role="status" aria-live="polite">{status}</div>}
 
-      <section className="card">
-        <h2>Create a market</h2>
-        <div className="grid">
-          <div>
-            <label>GitHub repo (owner/repo, exact case)</label>
-            <input value={form.repo} onChange={(e) => { setForm({ ...form, repo: e.target.value }); setTouched({ ...touched, repo: true }); }} />
-            {touched.repo && repoError && <p className="field-error" role="alert">{repoError}</p>}
-          </div>
-          <div>
-            <label>Star threshold (YES wins at or above)</label>
-            <input type="number" min="1" value={form.threshold}
-              onChange={(e) => { setForm({ ...form, threshold: e.target.value }); setTouched({ ...touched, threshold: true }); }} placeholder="144200" />
-            {touched.threshold && thresholdError && <p className="field-error" role="alert">{thresholdError}</p>}
-            <p className="hint">Tip: check the repo&apos;s current star count first and pick a threshold close to it, so the market stays genuinely uncertain.</p>
-          </div>
-          <div>
-            <label>Deadline (minutes from now)</label>
-            <input type="number" min="1" value={form.minutes}
-              onChange={(e) => { setForm({ ...form, minutes: e.target.value }); setTouched({ ...touched, minutes: true }); }} />
-            {touched.minutes && minutesError && <p className="field-error" role="alert">{minutesError}</p>}
-            {!minutesError && <p className="hint">Deadline preview: {new Date(Date.now() + minutesNum * 60000).toLocaleString()} (your local time)</p>}
-          </div>
-        </div>
-        <p className="muted">
-          Proof window is deadline → deadline + 1 hour. For a demo, use a short deadline and
-          resolve right after it passes.
-        </p>
-        <button onClick={createMarket} disabled={busy || !account || !formValid}>{account ? 'Create market' : 'Connect wallet to create'}</button>
-      </section>
-
-      <section>
+      <section id="markets">
         <h2>Markets</h2>
-        {loadingMarkets && <p className="muted">Loading markets from Base Sepolia…</p>}
+        {loadingMarkets && (
+          <div className="grid" aria-label="Loading markets from Base Sepolia" aria-busy="true">
+            {[1, 2].map((i) => <div className="card market-card skeleton" key={i}><div className="sk sk-title" /><div className="sk sk-line" /><div className="sk sk-bar" /><div className="sk sk-line short" /></div>)}
+          </div>
+        )}
         {!loadingMarkets && markets.length === 0 && (
-          <p className="muted">No markets yet. Create the first one above.</p>
+          <p className="muted">No markets yet. Create the first one below.</p>
         )}
         <div className="grid">
           {markets.map((m) => {
@@ -358,14 +335,14 @@ export default function Page() {
                   </span>
                 </div>
                 <p className="muted">
-                  ≥ {Number(m.threshold).toLocaleString()} stars by {new Date(deadline * 1000).toLocaleString()} <span className="tz">(your local time)</span>
-                  {m.resolved && <> · final stars: {m.finalStars.toString()} · resolver {short(m.resolver)}</>}
+                  ≥ {num(m.threshold)} stars by {dateTime(deadline * 1000)} <span className="tz">(your local time)</span>
+                  {m.resolved && <> · final stars: {num(m.finalStars)} · resolver {short(m.resolver)}</>}
                 </p>
                 {!m.resolved && !m.cancelled && (
                   <p className="hint">
                     {past ? 'Proof window open (deadline + 1 hour).' : <>⏳ {countdown(deadline, now)}</>}
                     {stars[m.repo] != null
-                      ? <> · current stars: {stars[m.repo].toLocaleString()} ({stars[m.repo] >= Number(m.threshold) ? 'already at/above threshold' : `${(Number(m.threshold) - stars[m.repo]).toLocaleString()} to go`})</>
+                      ? <> · current stars: {num(stars[m.repo])} ({stars[m.repo] >= Number(m.threshold) ? 'already at/above threshold' : `${num(Number(m.threshold) - stars[m.repo])} to go`})</>
                       : stars[m.repo] === null ? ' · current stars unavailable right now' : ''}
                   </p>
                 )}
@@ -373,14 +350,14 @@ export default function Page() {
                   <div className="yes" style={{ width: total ? `${(yes / total) * 100}%` : '0%' }} />
                 </div>
                 <div className="poolmeta">
-                  <span className="yes-text">YES {yes} mUSDC · {pct(yes, total)}%</span>
-                  <span className="no-text">NO {no} mUSDC · {pct(no, total)}%</span>
+                  <span className="yes-text">YES {num(yes)} mUSDC · {pct(yes, total)}%</span>
+                  <span className="no-text">NO {num(no)} mUSDC · {pct(no, total)}%</span>
                 </div>
-                {!m.resolved && !m.cancelled && total > 0 && (
+                {!m.resolved && !m.cancelled && total > 0 && !betError(betAmt[m.id]) && (
                   <p className="hint">
                     Implied odds from pools: YES {pct(yes, total)}% · NO {pct(no, total)}%.
-                    A {betAmt[m.id] ?? '10'} mUSDC bet returns ≈ {estPayout(Number(betAmt[m.id] ?? 10) || 0, yes, total).toFixed(2)} mUSDC on YES
-                    or ≈ {estPayout(Number(betAmt[m.id] ?? 10) || 0, no, total).toFixed(2)} mUSDC on NO if that side wins (estimate, before the 1% resolver bounty).
+                    A {num(betAmt[m.id] ?? 10)} mUSDC bet returns ≈ {num(estPayout(Number(betAmt[m.id] ?? 10) || 0, yes, total).toFixed(2))} mUSDC on YES
+                    or ≈ {num(estPayout(Number(betAmt[m.id] ?? 10) || 0, no, total).toFixed(2))} mUSDC on NO if that side wins (estimate, before the 1% resolver bounty).
                   </p>
                 )}
                 {!m.resolved && !m.cancelled && !past && (
@@ -395,8 +372,8 @@ export default function Page() {
                       <p className="field-error" role="alert" id={`bet-error-${m.id}`}>{betError(betAmt[m.id])}</p>
                     )}
                     <div className="row" style={{ marginTop: 10 }}>
-                      <button onClick={() => bet(m.id, true)} disabled={busy || !account || !!betError(betAmt[m.id])}>{account ? 'Bet YES' : 'Connect wallet to bet'}</button>
-                      <button className="no" onClick={() => bet(m.id, false)} disabled={busy || !account || !!betError(betAmt[m.id])}>{account ? 'Bet NO' : 'Connect wallet to bet'}</button>
+                      <button className="yes-btn" aria-label={`Bet YES on market ${m.id}`} onClick={() => bet(m.id, true)} disabled={busy || !account || !!betError(betAmt[m.id])}>{account ? 'Bet YES' : 'Connect wallet to bet YES'}</button>
+                      <button className="no" aria-label={`Bet NO on market ${m.id}`} onClick={() => bet(m.id, false)} disabled={busy || !account || !!betError(betAmt[m.id])}>{account ? 'Bet NO' : 'Connect wallet to bet NO'}</button>
                     </div>
                   </>
                 )}
@@ -408,7 +385,7 @@ export default function Page() {
                 )}
                 {m.resolved && account && !m.claimed && m.payout > 0n && (
                   <button onClick={() => claim(m.id, false)} disabled={busy}>
-                    Claim payout ({fmt(m.payout)} mUSDC)
+                    Claim payout ({fmtNum(m.payout)} mUSDC)
                   </button>
                 )}
                 {m.resolved && account && !m.claimed && !(m.payout > 0n) && (
@@ -420,7 +397,7 @@ export default function Page() {
                 {(m.cancelled || (!m.resolved && Date.now() / 1000 > deadline + 7 * 86400)) &&
                   account && !m.claimed && m.myStake > 0n && (
                   <button className="ghost" onClick={() => claim(m.id, true)} disabled={busy}>
-                    Claim refund ({fmt(m.myStake)} mUSDC)
+                    Claim refund ({fmtNum(m.myStake)} mUSDC)
                   </button>
                 )}
                 {(m.cancelled || (!m.resolved && Date.now() / 1000 > deadline + 7 * 86400)) &&
@@ -431,6 +408,36 @@ export default function Page() {
             );
           })}
         </div>
+      </section>
+
+      <section className="card" id="create">
+        <h2>Create a market</h2>
+        <div className="grid">
+          <div>
+            <label>GitHub repo (owner/repo, exact case)</label>
+            <input value={form.repo} onChange={(e) => { setForm({ ...form, repo: e.target.value }); setTouched({ ...touched, repo: true }); }} />
+            {touched.repo && repoError && <p className="field-error" role="alert">{repoError}</p>}
+          </div>
+          <div>
+            <label>Star threshold (YES wins at or above)</label>
+            <input type="number" min="1" value={form.threshold}
+              onChange={(e) => { setForm({ ...form, threshold: e.target.value }); setTouched({ ...touched, threshold: true }); }} placeholder="144,200" />
+            {touched.threshold && thresholdError && <p className="field-error" role="alert">{thresholdError}</p>}
+            <p className="hint">Tip: check the repo&apos;s current star count first and pick a threshold close to it, so the market stays genuinely uncertain.</p>
+          </div>
+          <div>
+            <label>Deadline (minutes from now)</label>
+            <input type="number" min="1" value={form.minutes}
+              onChange={(e) => { setForm({ ...form, minutes: e.target.value }); setTouched({ ...touched, minutes: true }); }} />
+            {touched.minutes && minutesError && <p className="field-error" role="alert">{minutesError}</p>}
+            {!minutesError && <p className="hint">Deadline preview: {dateTime(Date.now() + minutesNum * 60000)} (your local time)</p>}
+          </div>
+        </div>
+        <p className="muted">
+          Proof window is deadline → deadline + 1 hour. For a demo, use a short deadline and
+          resolve right after it passes.
+        </p>
+        <button onClick={createMarket} disabled={busy || !account || !formValid}>{account ? 'Create market' : 'Connect wallet to create'}</button>
       </section>
 
       <section className="card">
@@ -448,11 +455,11 @@ export default function Page() {
               {DEMO_PROOFS.map((d) => (
                 <tr key={d.marketId}>
                   <td>#{d.marketId}</td>
-                  <td>{d.repo} ≥ {Number(d.threshold).toLocaleString()}</td>
-                  <td>{Number(d.finalStars).toLocaleString()}</td>
+                  <td>{d.repo} ≥ {num(d.threshold)}</td>
+                  <td>{num(d.finalStars)}</td>
                   <td><span className={`badge ${d.outcome.startsWith('YES') ? 'badge-yes' : 'badge-no'}`}>{d.outcome}</span></td>
-                  <td><a href={`${EXPLORER}/tx/${d.resolveTx}`} target="_blank" rel="noreferrer">{short(d.resolveTx)}</a>{' '}<a className="mirror" href={`${BLOCKSCOUT}/tx/${d.resolveTx}`} target="_blank" rel="noreferrer" aria-label={`Market ${d.marketId} resolve tx on Blockscout`}>Blockscout</a></td>
-                  <td><a href={`${EXPLORER}/tx/${d.claimTx}`} target="_blank" rel="noreferrer">{short(d.claimTx)}</a>{' '}<a className="mirror" href={`${BLOCKSCOUT}/tx/${d.claimTx}`} target="_blank" rel="noreferrer" aria-label={`Market ${d.marketId} claim tx on Blockscout`}>Blockscout</a></td>
+                  <td><a href={`${EXPLORER}/tx/${d.resolveTx}`} target="_blank" rel="noreferrer">BaseScan {short(d.resolveTx)}</a>{' '}<a className="mirror" href={`${BLOCKSCOUT}/tx/${d.resolveTx}`} target="_blank" rel="noreferrer" aria-label={`Market ${d.marketId} resolve tx on Blockscout`}>Blockscout</a></td>
+                  <td><a href={`${EXPLORER}/tx/${d.claimTx}`} target="_blank" rel="noreferrer">BaseScan {short(d.claimTx)}</a>{' '}<a className="mirror" href={`${BLOCKSCOUT}/tx/${d.claimTx}`} target="_blank" rel="noreferrer" aria-label={`Market ${d.marketId} claim tx on Blockscout`}>Blockscout</a></td>
                 </tr>
               ))}
             </tbody>
@@ -460,7 +467,7 @@ export default function Page() {
         </div>
         <p className="muted">
           Real Primus zkTLS attestations settled these markets on-chain. The full signed
-          attestation for each market is in its resolve transaction&apos;s calldata on BaseScan.
+          attestation for each market is in its resolve transaction&apos;s calldata on BaseScan or Blockscout.
         </p>
         {proof ? (
           <>
