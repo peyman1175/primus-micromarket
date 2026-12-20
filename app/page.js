@@ -10,10 +10,24 @@ import {
 const fmt = (v) => ethers.formatUnits(v ?? 0n, 6);
 const short = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : '');
 
+// Verified demo evidence, shown to every visitor (not only the browser that
+// resolved the market). The full signed attestation is in the resolve
+// transaction's calldata on BaseScan.
+const DEMO_PROOF = {
+  marketId: 1,
+  repo: 'vercel/next.js',
+  threshold: '144000',
+  finalStars: '144067',
+  outcome: 'YES won',
+  resolveTx: '0xb3c724b8dcc4a6008691974663668887a2e492387f3d4d5d7e8fd624f0e3d933',
+  claimTx: '0x490f0b65983628ed74cb39bdb00f6713e3fe9fd2e2aac8f0cc04c6edfeeab524',
+};
+
 export default function Page() {
   const [account, setAccount] = useState('');
   const [balance, setBalance] = useState(null);
   const [markets, setMarkets] = useState([]);
+  const [loadingMarkets, setLoadingMarkets] = useState(true);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [proof, setProof] = useState(null); // { attestation, txHash, marketId }
@@ -56,6 +70,8 @@ export default function Page() {
       if (account) setBalance(await token.balanceOf(account));
     } catch (e) {
       setStatus(`Read failed: ${e.message}`);
+    } finally {
+      setLoadingMarkets(false);
     }
   }, [account, readContracts]);
 
@@ -110,12 +126,23 @@ export default function Page() {
   });
 
   const createMarket = () => run('Create market', async () => {
+    const repo = form.repo.trim();
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+      throw new Error('Repo must look like owner/repo, for example vercel/next.js.');
+    }
+    if (!/^\d+$/.test(form.threshold.trim()) || BigInt(form.threshold) <= 0n) {
+      throw new Error('Star threshold must be a whole number above 0.');
+    }
+    const minutes = Number(form.minutes);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 10080) {
+      throw new Error('Deadline must be between 1 and 10080 minutes (7 days).');
+    }
     const { market } = await signerContracts();
     const res = await fetch('/api/nonce', { method: 'POST' });
     const { nonceHash, blob, error } = await res.json();
     if (error) throw new Error(error);
-    const deadline = Math.floor(Date.now() / 1000) + Number(form.minutes) * 60;
-    const tx = await market.createMarket(form.repo.trim(), BigInt(form.threshold), deadline, nonceHash);
+    const deadline = Math.floor(Date.now() / 1000) + minutes * 60;
+    const tx = await market.createMarket(repo, BigInt(form.threshold), deadline, nonceHash);
     const receipt = await tx.wait();
     let id = null;
     for (const log of receipt.logs) {
@@ -129,8 +156,12 @@ export default function Page() {
   });
 
   const bet = (id, yes) => run(`Bet ${yes ? 'YES' : 'NO'} on #${id}`, async () => {
+    const rawAmount = (betAmt[id] ?? '10').toString().trim();
+    if (!/^\d+(\.\d{1,6})?$/.test(rawAmount) || Number(rawAmount) <= 0) {
+      throw new Error('Bet amount must be a number above 0, for example 10 or 2.5.');
+    }
     const { token, market, address } = await signerContracts();
-    const amount = ethers.parseUnits(betAmt[id] || '10', 6);
+    const amount = ethers.parseUnits(rawAmount, 6);
     const allowance = await token.allowance(address, MARKET);
     if (allowance < amount) {
       const atx = await token.approve(MARKET, amount); await atx.wait();
@@ -227,7 +258,10 @@ export default function Page() {
 
       <section>
         <h2>Markets</h2>
-        {markets.length === 0 && <p className="muted">No markets yet. Create the first one above.</p>}
+        {loadingMarkets && <p className="muted">Loading markets from Base Sepolia…</p>}
+        {!loadingMarkets && markets.length === 0 && (
+          <p className="muted">No markets yet. Create the first one above.</p>
+        )}
         <div className="grid">
           {markets.map((m) => {
             const yes = Number(fmt(m.yesPool)), no = Number(fmt(m.noPool));
@@ -311,13 +345,42 @@ export default function Page() {
             <pre>{JSON.stringify(proof.attestation, null, 2)}</pre>
           </>
         ) : (
-          <p className="muted">Resolve a market and the signed Primus attestation will appear here, exactly as submitted on-chain.</p>
+          <>
+            <p className="muted">
+              Verified demo proof — Market #{DEMO_PROOF.marketId} · {DEMO_PROOF.repo} ·{' '}
+              ≥ {DEMO_PROOF.threshold} stars · final stars: {DEMO_PROOF.finalStars} ·{' '}
+              {DEMO_PROOF.outcome}
+            </p>
+            <p className="muted">
+              A real Primus zkTLS attestation settled this market on-chain. The full signed
+              attestation is in the resolve transaction&apos;s calldata on BaseScan:{' '}
+              <a href={`${EXPLORER}/tx/${DEMO_PROOF.resolveTx}`} target="_blank" rel="noreferrer">
+                resolve tx
+              </a>
+              {' · '}
+              <a href={`${EXPLORER}/tx/${DEMO_PROOF.claimTx}`} target="_blank" rel="noreferrer">
+                claim tx
+              </a>
+            </p>
+            <p className="muted">
+              Resolve a market in this browser and its signed Primus attestation will also
+              appear here, exactly as submitted on-chain.
+            </p>
+          </>
         )}
       </section>
 
       <footer>
         MicroMarket by{' '}
         <a href="https://x.com/Slytherin_salaz" target="_blank" rel="noreferrer">Slytherin_salaz</a>
+        {' '}·{' '}
+        <a href="https://github.com/peyman1175/primus-micromarket" target="_blank" rel="noreferrer">
+          GitHub
+        </a>
+        {' '}·{' '}
+        <a href={`${EXPLORER}/tx/${DEMO_PROOF.resolveTx}`} target="_blank" rel="noreferrer">
+          Demo resolve tx
+        </a>
         {' '}· Testnet only, mUSDC has no value. Settlement proof: Primus zkTLS (proxytls),
         verified by an immutable-attestor verifier contract with no admin key.
       </footer>
