@@ -26,12 +26,16 @@ claimed the payout on-chain.
 Live demo: https://primus-micromarket.vercel.app/
 Repository: https://github.com/peyman1175/primus-micromarket
 
-The app includes a Proof Inspector with BaseScan links to the resolve and
-claim transactions for every resolved demo market, so anyone can check the
+The app includes a Proof Inspector with BaseScan and Blockscout links to the
+resolve and claim transactions for every resolved demo market, so anyone can check the
 on-chain evidence instead of trusting a screenshot. The full signed
 attestation for a market is in its resolve transaction's calldata. If you
 resolve a market in your own browser, that attestation is also shown in the
 Proof Inspector in that same browser.
+
+Open markets show the repo's current GitHub star count and a live countdown
+to the deadline for orientation only — settlement always uses the Primus
+attestation verified on-chain, never the displayed count.
 
 ## Honest trust model
 
