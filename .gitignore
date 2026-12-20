@@ -10,3 +10,6 @@ attestation-output*.json
 
 micromarket-phase4-fix-2026-12-20/
 *.zip
+
+*-fa.md
+PHASE*-README-fa.md
