@@ -61,6 +61,7 @@ otherwise:
 | #2 | `vercel/next.js` >= 144,200 | 144,078 | NO won | [0x109685…a727](https://sepolia.basescan.org/tx/0x1096851f9d484b04c0d4759172c7080b5b62d90ff013fbd269c7018a559ca727) | [0x76e68a…905e](https://sepolia.basescan.org/tx/0x76e68ab3f78defe7e75d2ce3d6d6ea6a18bce9b81decd59eb0f9759f8b6a905e) |
 | #3 | `vercel/next.js` >= 144,100 | 144,078 | NO won | [0xee3322…4b3](https://sepolia.basescan.org/tx/0xee3322cf522c1234911917a12175bc71abc549c35b28a5149a7db4efe1a3d4b3) | [0x3880c1…cc36](https://sepolia.basescan.org/tx/0x3880c1b0e6694261f9eeb3a920bce499ba317f2a567c1662b54fab3071dfcc36) |
 | #4 | `facebook/react` >= 245,000 | — | Open demo market | — | — |
+| #5 | `facebook/react` >= 252,000 | — | Open demo market | — | — |
 
 Market #3 was resolved from the live Vercel deployment, proving the Primus
 proof backend works in production hosting, not only locally.
@@ -110,3 +111,18 @@ MIT — see `LICENSE`.
 ## Built by
 
 [@Slytherin_salaz](https://x.com/Slytherin_salaz) — independent Web3 researcher.
+
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U[User wallet] -->|create / bet / claim| C[MicroMarket contract<br/>Base Sepolia]
+  U -->|resolve| A[Next.js app on Vercel]
+  A -->|/api/proof| P[Primus zkTLS Core SDK]
+  P -->|attested HTTPS| G[GitHub API<br/>stargazers_count]
+  P -->|signed attestation| A
+  A -->|resolve tx| C
+  C -->|verifyAttestation| V[Primus verifier<br/>immutable attestor]
+  C -->|payout minus 1% bounty| U
+```

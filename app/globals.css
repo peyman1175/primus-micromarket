@@ -150,3 +150,10 @@ input[aria-invalid="true"] { border-color: var(--amber); }
 .sk-title { height: 22px; width: 55%; } .sk-line { height: 14px; width: 85%; } .sk-line.short { width: 45%; } .sk-bar { height: 10px; border-radius: 99px; }
 @keyframes sk { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+
+/* Phase 11 */
+button.yes-btn:disabled { background: rgba(15,118,110,.35); color: #99f6e4; border: 1px solid rgba(20,184,166,.5); }
+button.no:disabled { background: rgba(51,65,85,.55); color: #cbd5e1; border: 1px solid rgba(100,116,139,.6); }
+.proof-details { margin: 10px 0; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+.proof-details summary { cursor: pointer; font-weight: 700; color: var(--orange-2); }
+.proof-details ul { margin: 10px 0 4px; padding-left: 18px; line-height: 1.7; }

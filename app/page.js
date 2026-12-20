@@ -274,7 +274,7 @@ export default function Page() {
         <div className="row">
           {account && <span className="badge">{short(account)}{balance !== null ? ` · ${fmtNum(balance)} mUSDC` : ''}</span>}
           <button onClick={connect} disabled={busy}>{account ? 'Reconnect' : 'Connect wallet'}</button>
-          <button className="ghost" onClick={faucet} disabled={busy || !account}>{account ? 'Faucet 1,000 mUSDC' : 'Connect wallet for faucet'}</button>
+          {account && <button className="ghost" onClick={faucet} disabled={busy}>Faucet 1,000 mUSDC</button>}
         </div>
       </header>
 
@@ -469,6 +469,19 @@ export default function Page() {
           Real Primus zkTLS attestations settled these markets on-chain. The full signed
           attestation for each market is in its resolve transaction&apos;s calldata on BaseScan or Blockscout.
         </p>
+        {DEMO_PROOFS.map((d) => (
+          <details key={`proof-${d.marketId}`} className="proof-details">
+            <summary>Market #{d.marketId} proof details</summary>
+            <ul className="muted">
+              <li>Question: {d.repo} ≥ {num(d.threshold)} stars</li>
+              <li>Final stars: {num(d.finalStars)} · Outcome: {d.outcome}</li>
+              <li>Attestor: Primus zkTLS (proxytls), verified on-chain by the immutable-attestor verifier</li>
+              <li>Binding: chainId 84532, MicroMarket contract, marketId {d.marketId}, secret nonce hash, resolver as recipient</li>
+              <li>Resolve tx: <span className="mono">{d.resolveTx}</span></li>
+              <li>Claim tx: <span className="mono">{d.claimTx}</span></li>
+            </ul>
+          </details>
+        ))}
         {proof ? (
           <>
             <p className="muted">
