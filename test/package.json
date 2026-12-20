@@ -1,0 +1,8 @@
+{
+  "name": "micromarket-contract-tests",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Local contract tests for MicroMarket. Test attestor key only; no real proof, no secrets, no mainnet.",
+  "scripts": { "test": "node run-tests.js" },
+  "devDependencies": { "ethers": "5.8.0", "ganache": "7.9.2", "solc": "0.8.28" }
+}

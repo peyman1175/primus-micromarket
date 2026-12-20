@@ -8,20 +8,26 @@ import {
 } from '../lib/config';
 
 const fmt = (v) => ethers.formatUnits(v ?? 0n, 6);
+const pct = (part, total) => (total > 0 ? Math.round((part / total) * 100) : 0);
+// Parimutuel estimate for a new stake, before the 1% resolver bounty.
+const estPayout = (stake, sidePool, totalPool) =>
+  stake > 0 ? (stake * (totalPool + stake)) / (sidePool + stake) : 0;
 const short = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : '');
 
 // Verified demo evidence, shown to every visitor (not only the browser that
 // resolved the market). The full signed attestation is in the resolve
 // transaction's calldata on BaseScan.
-const DEMO_PROOF = {
-  marketId: 1,
-  repo: 'vercel/next.js',
-  threshold: '144000',
-  finalStars: '144067',
-  outcome: 'YES won',
-  resolveTx: '0xb3c724b8dcc4a6008691974663668887a2e492387f3d4d5d7e8fd624f0e3d933',
-  claimTx: '0x490f0b65983628ed74cb39bdb00f6713e3fe9fd2e2aac8f0cc04c6edfeeab524',
-};
+const DEMO_PROOFS = [
+  { marketId: 1, repo: 'vercel/next.js', threshold: '144000', finalStars: '144067', outcome: 'YES won',
+    resolveTx: '0xb3c724b8dcc4a6008691974663668887a2e492387f3d4d5d7e8fd624f0e3d933',
+    claimTx: '0x490f0b65983628ed74cb39bdb00f6713e3fe9fd2e2aac8f0cc04c6edfeeab524' },
+  { marketId: 2, repo: 'vercel/next.js', threshold: '144200', finalStars: '144078', outcome: 'NO won',
+    resolveTx: '0x1096851f9d484b04c0d4759172c7080b5b62d90ff013fbd269c7018a559ca727',
+    claimTx: '0x76e68ab3f78defe7e75d2ce3d6d6ea6a18bce9b81decd59eb0f9759f8b6a905e' },
+  { marketId: 3, repo: 'vercel/next.js', threshold: '144100', finalStars: '144078', outcome: 'NO won',
+    resolveTx: '0xee3322cf522c1234911917a12175bc71abc549c35b28a5149a7db4efe1a3d4b3',
+    claimTx: '0x3880c1b0e6694261f9eeb3a920bce499ba317f2a567c1662b54fab3071dfcc36' },
+];
 
 export default function Page() {
   const [account, setAccount] = useState('');
@@ -33,6 +39,12 @@ export default function Page() {
   const [proof, setProof] = useState(null); // { attestation, txHash, marketId }
   const [form, setForm] = useState({ repo: 'vercel/next.js', threshold: '', minutes: '10' });
   const [betAmt, setBetAmt] = useState({});
+  const [touched, setTouched] = useState({});
+  const repoError = /^[\w.-]+\/[\w.-]+$/.test(form.repo.trim()) ? '' : 'Repo must look like owner/repo, for example vercel/next.js.';
+  const thresholdError = /^\d+$/.test(form.threshold.trim()) && BigInt(form.threshold || '0') > 0n ? '' : 'Star threshold must be a whole number above 0.';
+  const minutesNum = Number(form.minutes);
+  const minutesError = Number.isInteger(minutesNum) && minutesNum >= 1 && minutesNum <= 10080 ? '' : 'Deadline must be between 1 and 10080 minutes (7 days).';
+  const formValid = !repoError && !thresholdError && !minutesError;
 
   const readContracts = useCallback(() => {
     const provider = new ethers.JsonRpcProvider(RPC_URL, CHAIN_ID);
@@ -222,6 +234,12 @@ export default function Page() {
           mUSDC. After the deadline, a Primus zkTLS attestation of the GitHub API response is
           verified on-chain and the pool pays out — the resolver earns a 1% bounty.
         </p>
+        <div className="stats" aria-label="Demo statistics">
+          <div className="stat"><strong>{markets.filter((m) => m.resolved).length || DEMO_PROOFS.length}</strong><span>markets resolved on-chain</span></div>
+          <div className="stat"><strong>{DEMO_PROOFS.length}</strong><span>Primus proofs verified</span></div>
+          <div className="stat"><strong>{markets.filter((m) => !m.resolved && !m.cancelled).length}</strong><span>open market{markets.filter((m) => !m.resolved && !m.cancelled).length === 1 ? '' : 's'} now</span></div>
+          <div className="stat"><strong>1%</strong><span>resolver bounty</span></div>
+        </div>
         <p className="muted">
           Honest limits: this is not oracle-less or fully trustless. You trust the Primus
           attestor and GitHub&apos;s API, and resolution needs the backend holding the market&apos;s
@@ -236,24 +254,29 @@ export default function Page() {
         <div className="grid">
           <div>
             <label>GitHub repo (owner/repo, exact case)</label>
-            <input value={form.repo} onChange={(e) => setForm({ ...form, repo: e.target.value })} />
+            <input value={form.repo} onChange={(e) => { setForm({ ...form, repo: e.target.value }); setTouched({ ...touched, repo: true }); }} />
+            {touched.repo && repoError && <p className="muted" style={{ color: '#ff7a59' }}>{repoError}</p>}
           </div>
           <div>
             <label>Star threshold (YES wins at or above)</label>
             <input type="number" min="1" value={form.threshold}
-              onChange={(e) => setForm({ ...form, threshold: e.target.value })} placeholder="144200" />
+              onChange={(e) => { setForm({ ...form, threshold: e.target.value }); setTouched({ ...touched, threshold: true }); }} placeholder="144200" />
+            {touched.threshold && thresholdError && <p className="muted" style={{ color: '#ff7a59' }}>{thresholdError}</p>}
+            <p className="hint">Tip: check the repo&apos;s current star count first and pick a threshold close to it, so the market stays genuinely uncertain.</p>
           </div>
           <div>
             <label>Deadline (minutes from now)</label>
             <input type="number" min="1" value={form.minutes}
-              onChange={(e) => setForm({ ...form, minutes: e.target.value })} />
+              onChange={(e) => { setForm({ ...form, minutes: e.target.value }); setTouched({ ...touched, minutes: true }); }} />
+            {touched.minutes && minutesError && <p className="muted" style={{ color: '#ff7a59' }}>{minutesError}</p>}
+            {!minutesError && <p className="hint">Deadline preview: {new Date(Date.now() + minutesNum * 60000).toLocaleString()} (your local time)</p>}
           </div>
         </div>
         <p className="muted">
           Proof window is deadline → deadline + 1 hour. For a demo, use a short deadline and
           resolve right after it passes.
         </p>
-        <button onClick={createMarket} disabled={busy || !form.threshold}>Create market</button>
+        <button onClick={createMarket} disabled={busy || !account || !formValid}>{account ? 'Create market' : 'Connect wallet to create'}</button>
       </section>
 
       <section>
@@ -269,29 +292,39 @@ export default function Page() {
             const deadline = Number(m.deadline);
             const past = Date.now() / 1000 >= deadline;
             return (
-              <article className="card" key={m.id} style={{ margin: 0 }}>
+              <article className="card market-card" key={m.id} style={{ margin: 0 }}>
                 <div className="row" style={{ justifyContent: 'space-between' }}>
                   <strong>#{m.id} · {m.repo}</strong>
-                  <span className="badge">
-                    {m.cancelled ? 'Cancelled' : m.resolved ? (m.yesWon ? 'YES won' : 'NO won') : past ? 'Awaiting proof' : 'Open'}
+                  <span className={`badge ${m.cancelled ? 'badge-muted' : m.resolved ? (m.yesWon ? 'badge-yes' : 'badge-no') : past ? 'badge-wait' : 'badge-open'}`}>
+                    {m.cancelled ? 'Cancelled' : m.resolved ? (m.yesWon ? '✓ YES won' : '✓ NO won') : past ? 'Awaiting proof' : '● Open'}
                   </span>
                 </div>
                 <p className="muted">
-                  ≥ {m.threshold.toString()} stars by {new Date(deadline * 1000).toLocaleString()}
+                  ≥ {Number(m.threshold).toLocaleString()} stars by {new Date(deadline * 1000).toLocaleString()} <span className="tz">(your local time)</span>
                   {m.resolved && <> · final stars: {m.finalStars.toString()} · resolver {short(m.resolver)}</>}
                 </p>
                 <div className="poolbar">
-                  <div className="yes" style={{ width: total ? `${(yes / total) * 100}%` : '50%' }} />
+                  <div className="yes" style={{ width: total ? `${(yes / total) * 100}%` : '0%' }} />
                 </div>
-                <p className="muted">YES pool {yes} mUSDC · NO pool {no} mUSDC</p>
+                <div className="poolmeta">
+                  <span className="yes-text">YES {yes} mUSDC · {pct(yes, total)}%</span>
+                  <span className="no-text">NO {no} mUSDC · {pct(no, total)}%</span>
+                </div>
+                {!m.resolved && !m.cancelled && total > 0 && (
+                  <p className="hint">
+                    Implied odds from pools: YES {pct(yes, total)}% · NO {pct(no, total)}%.
+                    A {betAmt[m.id] ?? '10'} mUSDC bet returns ≈ {estPayout(Number(betAmt[m.id] ?? 10) || 0, yes, total).toFixed(2)} mUSDC on YES
+                    or ≈ {estPayout(Number(betAmt[m.id] ?? 10) || 0, no, total).toFixed(2)} mUSDC on NO if that side wins (estimate, before the 1% resolver bounty).
+                  </p>
+                )}
                 {!m.resolved && !m.cancelled && !past && (
                   <>
                     <label>Bet amount (mUSDC)</label>
                     <input type="number" min="0" step="any" value={betAmt[m.id] ?? '10'}
                       onChange={(e) => setBetAmt({ ...betAmt, [m.id]: e.target.value })} />
                     <div className="row" style={{ marginTop: 10 }}>
-                      <button onClick={() => bet(m.id, true)} disabled={busy}>Bet YES</button>
-                      <button className="no" onClick={() => bet(m.id, false)} disabled={busy}>Bet NO</button>
+                      <button onClick={() => bet(m.id, true)} disabled={busy || !account}>{account ? 'Bet YES' : 'Connect wallet to bet'}</button>
+                      <button className="no" onClick={() => bet(m.id, false)} disabled={busy || !account}>{account ? 'Bet NO' : 'Connect wallet to bet'}</button>
                     </div>
                   </>
                 )}
@@ -336,6 +369,27 @@ export default function Page() {
           <a href={`${EXPLORER}/address/${VERIFIER}`} target="_blank" rel="noreferrer">Primus verifier</a>{' · '}
           <a href={`${EXPLORER}/address/${TOKEN}`} target="_blank" rel="noreferrer">mUSDC</a>
         </p>
+        <div className="table-wrap">
+          <table className="evidence">
+            <thead><tr><th>Market</th><th>Question</th><th>Final stars</th><th>Outcome</th><th>Resolve tx</th><th>Claim tx</th></tr></thead>
+            <tbody>
+              {DEMO_PROOFS.map((d) => (
+                <tr key={d.marketId}>
+                  <td>#{d.marketId}</td>
+                  <td>{d.repo} ≥ {Number(d.threshold).toLocaleString()}</td>
+                  <td>{Number(d.finalStars).toLocaleString()}</td>
+                  <td><span className={`badge ${d.outcome.startsWith('YES') ? 'badge-yes' : 'badge-no'}`}>{d.outcome}</span></td>
+                  <td><a href={`${EXPLORER}/tx/${d.resolveTx}`} target="_blank" rel="noreferrer">{short(d.resolveTx)}</a></td>
+                  <td><a href={`${EXPLORER}/tx/${d.claimTx}`} target="_blank" rel="noreferrer">{short(d.claimTx)}</a></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted">
+          Real Primus zkTLS attestations settled these markets on-chain. The full signed
+          attestation for each market is in its resolve transaction&apos;s calldata on BaseScan.
+        </p>
         {proof ? (
           <>
             <p className="muted">
@@ -346,22 +400,15 @@ export default function Page() {
           </>
         ) : (
           <>
-            <p className="muted">
-              Verified demo proof — Market #{DEMO_PROOF.marketId} · {DEMO_PROOF.repo} ·{' '}
-              ≥ {DEMO_PROOF.threshold} stars · final stars: {DEMO_PROOF.finalStars} ·{' '}
-              {DEMO_PROOF.outcome}
-            </p>
-            <p className="muted">
-              A real Primus zkTLS attestation settled this market on-chain. The full signed
-              attestation is in the resolve transaction&apos;s calldata on BaseScan:{' '}
-              <a href={`${EXPLORER}/tx/${DEMO_PROOF.resolveTx}`} target="_blank" rel="noreferrer">
-                resolve tx
-              </a>
-              {' · '}
-              <a href={`${EXPLORER}/tx/${DEMO_PROOF.claimTx}`} target="_blank" rel="noreferrer">
-                claim tx
-              </a>
-            </p>
+            {DEMO_PROOFS.map((d) => (
+              <p className="muted" key={d.marketId}>
+                Verified demo proof — Market #{d.marketId} · {d.repo} · ≥ {d.threshold} stars ·
+                final stars: {d.finalStars} · {d.outcome} ·{' '}
+                <a href={`${EXPLORER}/tx/${d.resolveTx}`} target="_blank" rel="noreferrer">resolve tx</a>
+                {' · '}
+                <a href={`${EXPLORER}/tx/${d.claimTx}`} target="_blank" rel="noreferrer">claim tx</a>
+              </p>
+            ))}
             <p className="muted">
               Resolve a market in this browser and its signed Primus attestation will also
               appear here, exactly as submitted on-chain.
@@ -371,6 +418,13 @@ export default function Page() {
       </section>
 
       <footer>
+        <nav className="footnav" aria-label="Footer">
+          <a href="https://github.com/peyman1175/primus-micromarket" target="_blank" rel="noreferrer">GitHub repo</a>
+          <a href={`${EXPLORER}/address/${MARKET}`} target="_blank" rel="noreferrer">Market contract</a>
+          <a href={`${EXPLORER}/address/${VERIFIER}`} target="_blank" rel="noreferrer">Primus verifier</a>
+          <a href={`${EXPLORER}/tx/${DEMO_PROOFS[2].resolveTx}`} target="_blank" rel="noreferrer">Latest resolve tx</a>
+          <a href="https://x.com/Slytherin_salaz" target="_blank" rel="noreferrer">@Slytherin_salaz</a>
+        </nav>
         MicroMarket by{' '}
         <a href="https://x.com/Slytherin_salaz" target="_blank" rel="noreferrer">Slytherin_salaz</a>
         {' '}·{' '}
@@ -378,7 +432,7 @@ export default function Page() {
           GitHub
         </a>
         {' '}·{' '}
-        <a href={`${EXPLORER}/tx/${DEMO_PROOF.resolveTx}`} target="_blank" rel="noreferrer">
+        <a href={`${EXPLORER}/tx/${DEMO_PROOFS[0].resolveTx}`} target="_blank" rel="noreferrer">
           Demo resolve tx
         </a>
         {' '}· Testnet only, mUSDC has no value. Settlement proof: Primus zkTLS (proxytls),

@@ -23,8 +23,15 @@ claimed the payout on-chain.
 4. The contract pays a 1% resolver bounty, then winners claim their share.
    If no valid proof arrives inside the proof window, bettors can refund.
 
-The app includes a Proof Inspector so anyone can see the attestation behind a
-resolution instead of trusting a screenshot.
+Live demo: https://primus-micromarket.vercel.app/
+Repository: https://github.com/peyman1175/primus-micromarket
+
+The app includes a Proof Inspector with BaseScan links to the resolve and
+claim transactions for every resolved demo market, so anyone can check the
+on-chain evidence instead of trusting a screenshot. The full signed
+attestation for a market is in its resolve transaction's calldata. If you
+resolve a market in your own browser, that attestation is also shown in the
+Proof Inspector in that same browser.
 
 ## Honest trust model
 
@@ -43,13 +50,20 @@ otherwise:
 - Verifier: `0xD74E01F5D204C1A2C6Ac4526f81C04bD34ea37Bc`
 - MockUSDC token: `0xAf4659A99786CC3fdFf416A3DEeD21eb5aF17d0e`
 - MicroMarket: `0x38BbaFbd0220d412d1244B6707Ce62fFce3829Aa`
-- Market #1: `vercel/next.js` stars >= 144,000, YES pool 10 mUSDC / NO pool 10 mUSDC
-- Resolve tx (Primus proof, 144,067 stars, YES won):
-  `0xb3c724b8dcc4a6008691974663668887a2e492387f3d4d5d7e8fd624f0e3d933`
-- Claim tx:
-  `0x490f0b65983628ed74cb39bdb00f6713e3fe9fd2e2aac8f0cc04c6edfeeab524`
+
+| Market | Question | Final stars | Outcome | Resolve tx | Claim tx |
+|---|---|---|---|---|---|
+| #1 | `vercel/next.js` >= 144,000 | 144,067 | YES won | [0xb3c724…d933](https://sepolia.basescan.org/tx/0xb3c724b8dcc4a6008691974663668887a2e492387f3d4d5d7e8fd624f0e3d933) | [0x490f0b…a524](https://sepolia.basescan.org/tx/0x490f0b65983628ed74cb39bdb00f6713e3fe9fd2e2aac8f0cc04c6edfeeab524) |
+| #2 | `vercel/next.js` >= 144,200 | 144,078 | NO won | [0x109685…a727](https://sepolia.basescan.org/tx/0x1096851f9d484b04c0d4759172c7080b5b62d90ff013fbd269c7018a559ca727) | [0x76e68a…905e](https://sepolia.basescan.org/tx/0x76e68ab3f78defe7e75d2ce3d6d6ea6a18bce9b81decd59eb0f9759f8b6a905e) |
+| #3 | `vercel/next.js` >= 144,100 | 144,078 | NO won | [0xee3322…4b3](https://sepolia.basescan.org/tx/0xee3322cf522c1234911917a12175bc71abc549c35b28a5149a7db4efe1a3d4b3) | [0x3880c1…cc36](https://sepolia.basescan.org/tx/0x3880c1b0e6694261f9eeb3a920bce499ba317f2a567c1662b54fab3071dfcc36) |
+| #4 | `facebook/react` >= 245,000 | — | Open demo market | — | — |
+
+Market #3 was resolved from the live Vercel deployment, proving the Primus
+proof backend works in production hosting, not only locally.
 
 ## Run it locally
+
+Use Node.js 20 or newer (developed and tested with Node 26).
 
 You need your own Primus app credentials. Put them only in `.env.local`
 (server-side env, never `NEXT_PUBLIC_`, never committed):
@@ -72,6 +86,22 @@ Open `http://localhost:3000`, connect a wallet on Base Sepolia, use the
 faucet, create a short-deadline market, bet, and resolve it with a Primus
 proof after the deadline. Create and resolve from the same browser: the
 encrypted nonce for a market is kept in that browser's local storage.
+
+## Contract tests
+
+Local tests compile the contracts in `contracts/` and run them against a
+local Ganache chain with a throwaway test attestor key. No real Primus proof,
+no secrets, no mainnet:
+
+```bash
+cd test
+npm install
+npm test
+```
+
+## License
+
+MIT — see `LICENSE`.
 
 ## Built by
 
