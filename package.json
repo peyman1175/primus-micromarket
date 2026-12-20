@@ -1,0 +1,26 @@
+{
+  "dependencies": {
+    "@primuslabs/zktls-core-sdk": "0.3.9",
+    "ethers": "6.13.5",
+    "next": "15.5.31",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "tslib": "2.8.1"
+  },
+  "devDependencies": {
+    "eslint": "9.39.2",
+    "eslint-config-next": "15.5.31"
+  },
+  "name": "micromarket",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev",
+    "lint": "eslint .",
+    "start": "next start"
+  },
+  "version": "0.1.0",
+  "allowScripts": {
+    "@primuslabs/zktls-core-sdk@0.3.9": true
+  }
+}
